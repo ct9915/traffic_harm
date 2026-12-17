@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全臺違停死傷事故地圖</title>
+  <meta name="description" content="以警政署傷亡道路交通事故資料繪製的全臺違規停車相關死傷事故分布，可依年份與縣市篩選。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23c4001a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="事故分布地圖"></div>
+
+  <aside id="panel">
+    <header>
+      <h1>全臺違停死傷事故地圖</h1>
+      <button id="toggle" type="button" aria-expanded="true" aria-controls="body">收合</button>
+    </header>
+    <p id="summary" role="status">資料載入中…</p>
+
+    <div id="body">
+      <label for="year">年份</label>
+      <select id="year" disabled></select>
+
+      <label for="county">縣市</label>
+      <select id="county" disabled></select>
+      <p class="hint">選單內數字為事故件數：死亡（A1）｜受傷（A2）</p>
+
+      <fieldset>
+        <legend>圖層</legend>
+        <label class="check"><input type="checkbox" id="a1" checked><span class="dot a1"></span>違停致死（A1）</label>
+        <label class="check"><input type="checkbox" id="a2" checked><span class="dot a2"></span>違停致傷（A2）</label>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" id="primary">僅計「主要肇因」為違停</label>
+      <p class="hint">未勾選時，任一當事人被研判違停即計入。</p>
+
+      <details>
+        <summary>資料來源與說明</summary>
+        <p>資料來源：內政部警政署「傷亡道路交通事故資料」（政府資料開放平臺），依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款－第1版</a>利用。</p>
+        <p id="meta"></p>
+        <ul id="sources"></ul>
+        <p><strong>計入的肇因研判標籤</strong></p>
+        <ul id="included"></ul>
+        <p><strong>不計入</strong>（停車動作疏失，不等於違規停車）</p>
+        <ul id="excluded"></ul>
+        <p><strong>閱讀限制</strong></p>
+        <ul>
+          <li>肇因為警方初步研判，非鑑定或法院認定。</li>
+          <li>「任一當事人違停」不代表違停是事故主因。</li>
+          <li>件數是事故件數，不是死傷人數。</li>
+          <li>A1：當場或 24 小時內死亡；A2：受傷，或超過 24 小時後死亡。</li>
+          <li>112 年起肇因代碼改版（舊標籤含「暫停不當」），跨年比較請留意。</li>
+          <li>與依新聞整理的違停地圖認定方式不同，數字不可直接比較。</li>
+        </ul>
+        <p>底圖：<a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">內政部國土測繪中心</a>臺灣通用電子地圖。</p>
+      </details>
+    </div>
+  </aside>
+
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
