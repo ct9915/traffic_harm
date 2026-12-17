@@ -6,9 +6,15 @@
 需要 Python 3.10 以上，不需安裝任何套件。
 
 ```sh
+./scripts/refresh.sh        # 更新、匯出、commit、push 一次完成
+```
+
+依序執行下列步驟，任一步失敗就停下；資料沒變時不會產生 commit。
+
+```sh
 python3 scripts/update.py   # 官方 ZIP → db/traffic.db（只抓有變動的年度）
 python3 scripts/export.py   # db/traffic.db → site/data/
-git add site/data && git commit -m "更新資料"
+git add site/data && git commit -m "更新資料" && git push
 ```
 
 - `update.py --verify`：不看檔案大小，全部重抓比對內容。

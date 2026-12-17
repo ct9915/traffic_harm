@@ -29,6 +29,14 @@ def vehicle_name(vehicle: str, sub: str) -> str:
     return f"{vehicle}（{sub}）" if sub and sub != vehicle else vehicle
 
 
+def previous_output(out: Path) -> tuple[dict, dict] | None:
+    try:
+        points = json.loads((out / "points.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return points, {p.name: p.read_bytes() for p in out.glob("detail-*.json")}
+
+
 def placeholder_points(con: sqlite3.Connection) -> set[tuple[float, float]]:
     """同一座標有 10 件以上、且地址分屬 3 個以上鄉鎮市區者，視為預設值而非事故位置。"""
     districts = defaultdict(list)
@@ -98,6 +106,8 @@ def export(db: Path, config: Path, out: Path) -> dict:
 
     generated = dt.datetime.now().astimezone().isoformat(timespec="seconds")
     out.mkdir(parents=True, exist_ok=True)
+    # 資料沒變時沿用上次的產製時間，重跑匯出才不會產生無意義的 git 差異
+    previous = previous_output(out)
     for old in out.glob("detail-*.json"):
         old.unlink()
     for year, items in details.items():
@@ -106,10 +116,15 @@ def export(db: Path, config: Path, out: Path) -> dict:
         {"label": label, "year": year, "severity": sev, "accidents": n, "included": label in include}
         for (label, year, sev), n in sorted(label_counts.items())
     ])
-    write_json(out / "points.json", {
+    payload = {
         "generated": generated, "counties": list(COUNTIES), "sources": sources,
         "causes": causes, "unmapped": unmapped, "points": cols,
-    })
+    }
+    if previous and previous[1] == {p.name: p.read_bytes() for p in out.glob("detail-*.json")}:
+        old = previous[0]
+        if {**old, "generated": None} == {**payload, "generated": None}:
+            payload["generated"] = old["generated"]
+    write_json(out / "points.json", payload)
     return {"total": len(cols["id"]), "a1": sum(cols["a1"])}
 
 

@@ -93,6 +93,24 @@ class ParseTest(Base):
             self.export()
 
 
+class ExportTest(Base):
+    def generated(self):
+        return json.loads((self.tmp / "out" / "points.json").read_text(encoding="utf-8"))["generated"]
+
+    def test_unchanged_data_keeps_timestamp_and_changes_do_not(self):
+        self.load([], [row(own=ILLEGAL)])
+        self.export()
+        points = self.tmp / "out" / "points.json"
+        old = json.loads(points.read_text(encoding="utf-8"))
+        old["generated"] = "2000-01-01T00:00:00+00:00"
+        export.write_json(points, old)
+        self.export()
+        self.assertEqual(self.generated(), old["generated"])
+        self.load([], [row(own=ILLEGAL, location="台中市另一條路")])  # 只有詳細資料改變
+        self.export()
+        self.assertNotEqual(self.generated(), old["generated"])
+
+
 class UpdateTest(Base):
     def test_rerun_skips_and_does_not_duplicate(self):
         rows = [row(own=ILLEGAL)]
