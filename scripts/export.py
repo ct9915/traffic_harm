@@ -29,6 +29,14 @@ def vehicle_name(vehicle: str, sub: str) -> str:
     return f"{vehicle}（{sub}）" if sub and sub != vehicle else vehicle
 
 
+def placeholder_points(con: sqlite3.Connection) -> set[tuple[float, float]]:
+    """同一座標有 10 件以上、且地址分屬 3 個以上鄉鎮市區者，視為預設值而非事故位置。"""
+    districts = defaultdict(list)
+    for lon, lat, location in con.execute("SELECT lon,lat,location FROM accidents WHERE lon IS NOT NULL"):
+        districts[(lon, lat)].append(location[3:6])
+    return {k for k, v in districts.items() if len(v) >= 10 and len(set(v)) >= 3}
+
+
 def export(db: Path, config: Path, out: Path) -> dict:
     causes = json.loads(config.read_text(encoding="utf-8"))
     include, exclude = set(causes["include"]), set(causes["exclude"])
@@ -47,6 +55,8 @@ def export(db: Path, config: Path, out: Path) -> dict:
         raise SystemExit(f"出現未分類的停車相關標籤，請加入 {config.name} 的 include 或 exclude：{sorted(unknown)}")
 
     county_index = {c: i for i, c in enumerate(COUNTIES)}
+    unmapped = 0
+    placeholders = placeholder_points(con)
     cols = {k: [] for k in ("id", "lon", "lat", "year", "county", "a1", "primary", "deaths", "injured")}
     details = defaultdict(dict)
     label_counts: Counter = Counter()
@@ -55,14 +65,17 @@ def export(db: Path, config: Path, out: Path) -> dict:
             "SELECT id,year,severity,date,time,location,county,lon,lat,deaths,injured "
             "FROM accidents ORDER BY year,date,time,id"):
         ps = parties[aid]
-        primary_labels = {p[0] for p in ps if "停車" in p[0]}
-        own_labels = {p[1] for p in ps if "停車" in p[1]}
+        primary_labels = {p[0] for p in ps if "停車" in p[0] or p[0] in include}
+        own_labels = {p[1] for p in ps if "停車" in p[1] or p[1] in include}
         for label in primary_labels | own_labels:
             label_counts[(label, year, severity)] += 1
         hit = sorted((primary_labels | own_labels) & include)
         if not hit:
             continue
         is_primary = bool(primary_labels & include)
+        if lon is None or (lon, lat) in placeholders:
+            lon = lat = None  # 仍計入件數，但不畫在地圖上
+            unmapped += 1
         for key, value in (
                 ("id", aid), ("lon", lon), ("lat", lat), ("year", year),
                 ("county", county_index.get(county, -1)), ("a1", int(severity == "A1")),
@@ -95,7 +108,7 @@ def export(db: Path, config: Path, out: Path) -> dict:
     ])
     write_json(out / "points.json", {
         "generated": generated, "counties": list(COUNTIES), "sources": sources,
-        "causes": causes, "points": cols,
+        "causes": causes, "unmapped": unmapped, "points": cols,
     })
     return {"total": len(cols["id"]), "a1": sum(cols["a1"])}
 

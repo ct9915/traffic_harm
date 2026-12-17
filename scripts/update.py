@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "db" / "traffic.db"
 RAW_DIR = ROOT / "raw"
+CONFIG = ROOT / "config" / "causes.json"
 
 SEARCH_URL = "https://data.gov.tw/api/front/dataset/list"
 DATASET_URL = "https://data.gov.tw/api/v2/rest/dataset/{}"
@@ -173,9 +174,10 @@ def parse_zip(zip_path: Path, year: int) -> tuple[list[dict], str | None]:
                         row["當事者順位"], row[PRIMARY_COL], row[OWN_COL],
                         row["當事者區分-類別-大類別名稱-車種"], row["當事者區分-類別-子類別名稱-車種"],
                     ))
+    listed = set(json.loads(CONFIG.read_text(encoding="utf-8"))["include"])
     hits = [
         a for a in accidents.values()
-        if any("停車" in (p[1] or "") or "停車" in (p[2] or "") for p in a["parties"])
+        if any("停車" in (c or "") or c in listed for p in a["parties"] for c in p[1:3])
     ]
     return hits, provided
 
@@ -242,9 +244,12 @@ def discover() -> dict[int, tuple[int, str]]:
         print(f"警告：資料集搜尋失敗（{e}），改用已知清單", file=sys.stderr)
     for year, dataset_id in KNOWN_DATASETS.items():
         if year not in found:
-            with http(DATASET_URL.format(dataset_id)) as r:
-                dist = json.load(r)["result"]["distribution"]
-            found[year] = (dataset_id, dist[0]["resourceDownloadUrl"])
+            try:
+                with http(DATASET_URL.format(dataset_id)) as r:
+                    dist = json.load(r)["result"]["distribution"]
+                found[year] = (dataset_id, dist[0]["resourceDownloadUrl"])
+            except Exception as e:  # noqa: BLE001 - 單一年度查不到不影響其他年度
+                print(f"警告：{year} 年資料集查詢失敗（{e}）", file=sys.stderr)
     return found
 
 
@@ -307,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
 
     con = connect(args.db)
     datasets = discover()
-    years = args.year or sorted(datasets)
+    years = args.year or sorted(datasets.keys() | KNOWN_DATASETS.keys())
     failed = 0
     for year in years:
         if year not in datasets:

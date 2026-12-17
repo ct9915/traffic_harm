@@ -13,7 +13,7 @@ git add site/data && git commit -m "更新資料"
 
 - `update.py --verify`：不看檔案大小，全部重抓比對內容。
 - `update.py --year 114`：只處理指定年度（民國年）。
-- `update.py --force`：新資料比舊的少超過 5% 時仍要寫入。
+- `update.py --force`：重抓並重寫（預設全部年度，可搭配 `--year`），且關閉「件數少超過 5% 就中止」的保護。
 - 有變動的年度整年取代（官方資料沒有事故編號，且會回頭修正）。
 - `db/`、`raw/` 不進 git；`raw/` 可隨時刪除。
 
@@ -26,7 +26,8 @@ python3 -m http.server --directory site 8000
 ## 認定規則
 見 `config/causes.json`。改完只要重跑 `export.py`。
 資料庫收錄所有肇因標籤含「停車」的事故；出現未分類的新標籤時，匯出會中止。
-若官方改用不含「停車」二字的標籤，需另行修改 `update.py` 並以 `--force` 重建。
+若官方改用不含「停車」二字的標籤，把它加入 `include` 後執行 `update.py --force` 重建。
+同一座標有 10 件以上且分屬 3 個以上行政區者視為座標預設值，只計件數、不上圖。
 
 ## 測試
 ```sh

@@ -18,6 +18,7 @@
       <button id="toggle" type="button" aria-expanded="true" aria-controls="body">收合</button>
     </header>
     <p id="summary" role="status">資料載入中…</p>
+    <p id="primary-note" class="note"></p>
 
     <div id="body">
       <label for="year">年份</label>
@@ -29,8 +30,8 @@
 
       <fieldset>
         <legend>圖層</legend>
-        <label class="check"><input type="checkbox" id="a1" checked><span class="dot a1"></span>違停致死（A1）</label>
-        <label class="check"><input type="checkbox" id="a2" checked><span class="dot a2"></span>違停致傷（A2）</label>
+        <label class="check"><input type="checkbox" id="a1" checked><span class="dot a1"></span>涉違停死亡事故（A1）</label>
+        <label class="check"><input type="checkbox" id="a2" checked><span class="dot a2"></span>涉違停受傷事故（A2）</label>
       </fieldset>
 
       <label class="check"><input type="checkbox" id="primary">僅計「主要肇因」為違停</label>
@@ -50,6 +51,8 @@
           <li>肇因為警方初步研判，非鑑定或法院認定。</li>
           <li>「任一當事人違停」不代表違停是事故主因。</li>
           <li>件數是事故件數，不是死傷人數。</li>
+          <li id="unmapped"></li>
+          <li>「暗處停車無燈光、標識」指停車未開燈或未設標示，不一定是禁停處違停。</li>
           <li>A1：當場或 24 小時內死亡；A2：受傷，或超過 24 小時後死亡。</li>
           <li>112 年起肇因代碼改版（舊標籤含「暫停不當」），跨年比較請留意。</li>
           <li>與依新聞整理的違停地圖認定方式不同，數字不可直接比較。</li>

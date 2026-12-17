@@ -25,7 +25,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 h1 { margin: 0; font-size: 18px; }
 #toggle { flex: none; font: inherit; padding: 4px 10px; }
-#summary { margin: 8px 0; font-weight: 600; }
+#summary { margin: 8px 0 4px; font-weight: 600; }
+.note { margin: 0 0 8px; font-size: 12px; color: #8a4b00; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 label { display: block; margin-top: 8px; font-weight: 600; }
 select { width: 100%; font: inherit; font-size: 16px; padding: 6px; }
 fieldset { margin: 10px 0 0; border: 1px solid #ddd; border-radius: 6px; }

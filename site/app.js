@@ -40,7 +40,7 @@ function tally() {
   for (const s of data.sources) years.set(s.year, [0, 0]);
   const counties = new Map([[-1, [0, 0]]]);
   data.counties.forEach((_, i) => counties.set(i, [0, 0]));
-  const picked = { n: [0, 0], deaths: 0, injured: 0, rows: [] };
+  const picked = { n: [0, 0], primary: [0, 0], deaths: 0, injured: 0, rows: [] };
 
   for (let i = 0; i < p.id.length; i++) {
     if (state.primary && !p.primary[i]) continue;
@@ -60,6 +60,7 @@ function tally() {
       picked.deaths += p.deaths[i];
       picked.injured += p.injured[i];
       picked.rows.push(i);
+      picked.primary[a1] += p.primary[i];
     }
   }
   return { years, counties, picked };
@@ -98,6 +99,10 @@ function update() {
   $("summary").textContent =
     `${where}・${when}：死亡事故 ${fmt(picked.n[1])} 件、受傷事故 ${fmt(picked.n[0])} 件` +
     `（死亡 ${fmt(picked.deaths)} 人、受傷 ${fmt(picked.injured)} 人）`;
+
+  $("primary-note").textContent = state.primary
+    ? "目前只計違停為主要肇因的事故。"
+    : `注意：其中違停是主要肇因的只有死亡 ${fmt(picked.primary[1])} 件、受傷 ${fmt(picked.primary[0])} 件，其餘為某一方當事人涉違停。`;
 
   map.getSource("a1").setData(toGeoJSON(picked.rows, 1));
   map.getSource("a2").setData(toGeoJSON(picked.rows, 0));
@@ -148,30 +153,55 @@ function el(tag, text) {
   return node;
 }
 
-async function showPopup(i, lngLat) {
+async function showPopup(rows, lngLat) {
   const p = data.points;
   const box = el("div", "");
   box.className = "popup";
-  box.append(el("p", "載入中…"));
   popup?.remove();
-  popup = new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat).setDOMContent(box).addTo(map);
-  try {
-    const d = (await loadDetail(p.year[i]))[p.id[i]];
-    const date = `${d.date.slice(0, 4)}/${d.date.slice(4, 6)}/${d.date.slice(6)}`;
-    const time = d.time.padStart(6, "0");
-    box.replaceChildren(
-      el("h2", p.a1[i] ? "死亡事故（A1）" : "受傷事故（A2）"),
-      el("p", `${date} ${time.slice(0, 2)}:${time.slice(2, 4)}`),
-      el("p", d.location),
-      el("p", `死亡 ${p.deaths[i]} 人、受傷 ${p.injured[i]} 人`),
-      el("p", `當事者：${d.vehicles.join("、")}`),
-      el("p", `肇因標籤：${d.labels.join("、")}${p.primary[i] ? "（主要肇因）" : ""}`),
-    );
-    if (d.parked.length) box.append(el("p", `被研判該肇因者：${d.parked.join("、")}`));
-    popup.setLngLat(lngLat); // 內容變高後重新決定彈窗方向，避免超出畫面
-  } catch {
-    box.replaceChildren(el("p", "詳細資料載入失敗，請稍後再點一次。"));
+  const mine = new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat).setDOMContent(box).addTo(map);
+  popup = mine;
+  let index = 0, request = 0;
+
+  async function render() {
+    const i = rows[index], turn = ++request;
+    box.replaceChildren(el("p", "載入中…"));
+    try {
+      const d = (await loadDetail(p.year[i]))[p.id[i]];
+      if (turn !== request) return;
+      const date = `${d.date.slice(0, 4)}/${d.date.slice(4, 6)}/${d.date.slice(6)}`;
+      const time = d.time.padStart(6, "0");
+      box.replaceChildren(
+        el("h2", p.a1[i] ? "涉違停死亡事故（A1）" : "涉違停受傷事故（A2）"),
+        el("p", `${date} ${time.slice(0, 2)}:${time.slice(2, 4)}`),
+        el("p", d.location),
+        el("p", `死亡 ${p.deaths[i]} 人、受傷 ${p.injured[i]} 人`),
+        el("p", `當事者：${d.vehicles.join("、")}`),
+        el("p", `肇因標籤：${d.labels.join("、")}`),
+        el("p", p.primary[i] ? "違停是主要肇因" : "違停不是主要肇因（僅某一方當事人被研判）"),
+      );
+      if (d.parked.length) box.append(el("p", `被研判該肇因者：${d.parked.join("、")}`));
+    } catch {
+      if (turn !== request) return;
+      box.replaceChildren(el("p", "詳細資料載入失敗，請稍後再點一次。"));
+    }
+    if (rows.length > 1) {
+      const nav = el("div", "");
+      nav.className = "pager";
+      const step = (name, delta) => {
+        const button = el("button", name);
+        button.type = "button";
+        button.addEventListener("click", () => {
+          index = (index + delta + rows.length) % rows.length;
+          render();
+        });
+        return button;
+      };
+      nav.append(step("上一件", -1), el("span", `此處 ${index + 1}／${rows.length}`), step("下一件", 1));
+      box.append(nav);
+    }
+    mine.setLngLat(lngLat); // 內容變高後重新決定彈窗方向，避免超出畫面
   }
+  await render();
 }
 
 function addLayers() {
@@ -208,8 +238,10 @@ function addLayers() {
   });
 
   map.on("click", (e) => {
-    const hit = map.queryRenderedFeatures(e.point, { layers: ["a1-point", "a2-point"] })[0];
-    if (hit) showPopup(hit.properties.i, hit.geometry.coordinates.slice());
+    const hits = map.queryRenderedFeatures(e.point, { layers: ["a1-point", "a2-point"] });
+    if (!hits.length) return;
+    const rows = [...new Set(hits.map((h) => h.properties.i))];
+    showPopup(rows, hits[0].geometry.coordinates.slice());
   });
   for (const id of ["a1-point", "a2-point"]) {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -219,6 +251,7 @@ function addLayers() {
 
 function describe() {
   $("meta").textContent = `網站資料產製日期：${data.generated.slice(0, 10)}`;
+  $("unmapped").textContent = `有 ${fmt(data.unmapped)} 件事故的官方座標無效或為預設值（多個行政區共用同一點），計入件數但不畫在地圖上。`;
   $("sources").replaceChildren(...data.sources.map((s) => {
     const li = document.createElement("li");
     const a = el("a", `${s.year} 年資料`);
